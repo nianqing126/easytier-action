@@ -1,4 +1,4 @@
-name: Build-OpenWrt-EasyTier
+name: Build-OpenWrt-EasyTier-all
 
 on:
   #push:
@@ -71,11 +71,13 @@ jobs:
       
       - name: Update EasyTier version to latest
         run: |
-          LATEST_TAG=$(curl -fsSL https://api.github.com/repos/EasyTier/EasyTier/releases \
-            | jq -r '[.[] | select(.draft == false)
-                      | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))]
-                     | max_by(.published_at).tag_name')
-          if [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "null" ]; then
+          set -o pipefail
+          # 用 git ls-remote 读取官方 tag，避开 GitHub API 的 403 限流
+          LATEST_TAG=$(git ls-remote --tags --refs https://github.com/EasyTier/EasyTier.git 2>/dev/null \
+            | awk -F/ '{print $NF}' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V | tail -n 1)
+          if [ -z "$LATEST_TAG" ]; then
             echo "::error::获取 EasyTier 最新版本失败"; exit 1
           fi
           VERSION="${LATEST_TAG#v}"
