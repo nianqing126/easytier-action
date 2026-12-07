@@ -68,7 +68,25 @@ jobs:
             /opt/openwrt-sdk-${{ matrix.arch }}-${{ matrix.sdk }}
             dl
           key: sdk-${{ matrix.arch }}-${{ matrix.sdk }}
-          
+      
+      - name: Update EasyTier version to latest
+        run: |
+          LATEST_TAG=$(curl -fsSL https://api.github.com/repos/EasyTier/EasyTier/releases \
+            | jq -r '[.[] | select(.draft == false)
+                      | select(.tag_name | test("^v[0-9]+\\.[0-9]+\\.[0-9]+$"))]
+                     | max_by(.published_at).tag_name')
+          if [ -z "$LATEST_TAG" ] || [ "$LATEST_TAG" = "null" ]; then
+            echo "::error::获取 EasyTier 最新版本失败"; exit 1
+          fi
+          VERSION="${LATEST_TAG#v}"
+          echo "EASYTIER_VERSION=${VERSION}" > version.mk
+          echo "当前编译版本: ${VERSION}"
+
+      - name: Clear cached EasyTier binaries
+        run: |
+          rm -rf /opt/openwrt-sdk-*/build_dir/*/easytier-*
+          rm -rf /opt/openwrt-sdk-*/build_dir/*/easytier-noweb-*
+
       - name: Create i18n uci-defaults file
         run: |
           mkdir -p luci-app-easytier/root/etc/uci-defaults
